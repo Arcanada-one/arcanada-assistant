@@ -1,0 +1,17 @@
+service:
+  name: arcanada-assistant
+  version: 0.1.0
+  repo: https://github.com/Arcanada-one/arcanada-assistant
+  owner: Arcanada
+  domain: assistant.example.invalid
+
+auth_arcana:
+  min_version: '1.0.0'
+  max_version: null
+  last_validated: '2026-05-03'
+
+scopes_consumed: []
+
+scopes_provided: []
+
+rebac_types: []

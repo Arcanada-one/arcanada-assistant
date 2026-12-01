@@ -1,0 +1,89 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: assistant_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: assistant
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./ops/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U assistant_app -d assistant']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--requirepass', '${REDIS_PASSWORD:?REDIS_PASSWORD is required}']
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+
+  assistant:
+    build:
+      context: .
+      dockerfile: apps/assistant/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3800
+      LOG_LEVEL: info
+      DATABASE_URL: postgresql://assistant_app:${POSTGRES_PASSWORD}@postgres:5432/assistant?schema=public&sslmode=disable
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/3
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?Set TELEGRAM_BOT_TOKEN}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:?Set TELEGRAM_WEBHOOK_SECRET}
+      TELEGRAM_WEBHOOK_PATH: /webhook/telegram
+      AUTH_ARCANA_BASE_URL: ${AUTH_ARCANA_BASE_URL:?Set AUTH_ARCANA_BASE_URL}
+      AUTH_ARCANA_JWKS_URL: ${AUTH_ARCANA_JWKS_URL:?Set AUTH_ARCANA_JWKS_URL}
+      AUTH_ARCANA_JWT_ISSUER: ${AUTH_ARCANA_JWT_ISSUER:?Set AUTH_ARCANA_JWT_ISSUER}
+      AUTH_ARCANA_JWT_AUDIENCE: ${AUTH_ARCANA_JWT_AUDIENCE:-arcanada-assistant}
+      MODEL_CONNECTOR_BASE_URL: ${MODEL_CONNECTOR_BASE_URL:?Set MODEL_CONNECTOR_BASE_URL}
+      MODEL_CONNECTOR_HEALTH_URL: ${MODEL_CONNECTOR_HEALTH_URL:?Set MODEL_CONNECTOR_HEALTH_URL}
+      MODEL_CONNECTOR_DEFAULT_MODEL: ${MODEL_CONNECTOR_DEFAULT_MODEL:?Set MODEL_CONNECTOR_DEFAULT_MODEL}
+      MODEL_CONNECTOR_API_KEY: ${MODEL_CONNECTOR_API_KEY:-changeme}
+      SCRUTATOR_BASE_URL: ${SCRUTATOR_BASE_URL:?Set SCRUTATOR_BASE_URL}
+      SCRUTATOR_LTM_NAMESPACE: ${SCRUTATOR_LTM_NAMESPACE:-assistant-local}
+      OPSBOT_BASE_URL: ${OPSBOT_BASE_URL:?Set OPSBOT_BASE_URL}
+      OPSBOT_API_KEY: ${OPSBOT_API_KEY:-changeme}
+      MUNERA_BASE_URL: ${MUNERA_BASE_URL:?Set MUNERA_BASE_URL}
+      MUNERAL_AGENT_KEY_FILE: ${MUNERAL_AGENT_KEY_FILE:-/run/secrets/muneral-agent-key}
+      ECOSYSTEM_TRANSCRIBER_INTEGRATION: '${ECOSYSTEM_TRANSCRIBER_INTEGRATION:-false}'
+      ECOSYSTEM_OPS_BOT_INTEGRATION: '${ECOSYSTEM_OPS_BOT_INTEGRATION:-false}'
+      ECOSYSTEM_SCRUTATOR_INTEGRATION: '${ECOSYSTEM_SCRUTATOR_INTEGRATION:-false}'
+      ECOSYSTEM_MUNERA_INTEGRATION: '${ECOSYSTEM_MUNERA_INTEGRATION:-false}'
+      MUNERAL_PROJECT_ID: ${MUNERAL_PROJECT_ID:-}
+      MESH_VAULT_API_KEY: ${MESH_VAULT_API_KEY:-arc_api_placeholder_dev_not_set_value_padding_padding}
+      BRIEFING_TIMEZONE: ${BRIEFING_TIMEZONE:-UTC}
+      BRIEFING_MORNING_TIME: '${BRIEFING_MORNING_TIME:-08:00}'
+      BRIEFING_EVENING_TIME: '${BRIEFING_EVENING_TIME:-21:00}'
+      PROACTIVE_CONFIG_PATH: ${PROACTIVE_CONFIG_PATH:-/run/assistant-config/proactive.yaml}
+    ports:
+      - '127.0.0.1:3800:3800'
+    networks:
+      - default
+    volumes:
+      - ${ASSISTANT_CONFIG_DIR:-./local/config}:/run/assistant-config:ro
+      - ${MUNERAL_SECRETS_DIR:-./local/secrets}:/run/secrets:ro
+
+networks:
+  default: {}
+
+volumes:
+  postgres-data:
