@@ -27,3 +27,9 @@ Capabilities depend on the integrations and permissions available to your deploy
 - [`docs`](docs/): public documentation.
 
 Released under the [MIT License](LICENSE).
+
+## About
+
+Arcanada Assistant is a project of the Laboratory of Autonomous Systems and Technologies (LAST), Arcanada: <https://arcanada.ai/en/>. Contact: mail@arcanada.ai.
+
+Status: Building, as shown on the [project page](https://arcanada.ai/en/ecosystem/arca-assistant).
