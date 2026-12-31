@@ -42,6 +42,23 @@ describe('ProactiveConfigSchema', () => {
     expect(result.success).toBe(true);
   });
 
+  it('accepts project names, and works without them', () => {
+    const names = { '00000000-0000-4000-8000-000000900001': 'Альфа' };
+    expect(
+      ProactiveConfigSchema.parse({ ...validConfig, project_names: names }).project_names,
+    ).toEqual(names);
+    expect(ProactiveConfigSchema.parse(validConfig).project_names).toBeUndefined();
+  });
+
+  it.each([['a list'], [['x']], [{ id: 5 }], [null]])(
+    'does not stop the messages over a malformed name list: %j',
+    (project_names) => {
+      const result = ProactiveConfigSchema.safeParse({ ...validConfig, project_names });
+      expect(result.success).toBe(true);
+      expect(result.data?.project_names).toBeUndefined();
+    },
+  );
+
   it('rejects timezone other than Europe/Istanbul', () => {
     const bad = { ...validConfig, timezone: 'UTC' };
     expect(ProactiveConfigSchema.safeParse(bad).success).toBe(false);

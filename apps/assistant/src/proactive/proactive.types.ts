@@ -36,6 +36,12 @@ export const ProactiveConfigSchema = z.object({
     pino_level: z.enum(['debug', 'info', 'warn', 'error']),
     prometheus_counter: z.string().min(1),
   }),
+  /**
+   * Muneral project id → the name the owner reads. The names live only in the
+   * deployed config file. A missing or malformed list must not stop the
+   * messages: every project is then «Другие направления».
+   */
+  project_names: z.record(z.string(), z.string()).optional().catch(undefined),
 });
 
 export type ProactiveConfig = z.infer<typeof ProactiveConfigSchema>;
@@ -55,53 +61,13 @@ export interface DispatchInput {
   text: string;
   chatId: number | string;
   runDate: string;
+  /** `null` sends plain text. Absent means MarkdownV2. */
+  parseMode?: 'MarkdownV2' | null;
 }
 
 export interface ComposedMessage {
   text: string;
   sections: string[];
-}
-
-/**
- * `complexity` (the Datarim `L<n>` level) has no counterpart in
- * Muneral and is gone from both work-item shapes rather than filled with a
- * plausible constant. `id`, when present, is the human reference carried by
- * the title. Muneral has no separate human sequence field, so no UUID fallback
- * is exposed.
- */
-export interface ActiveTask {
-  /** A title-carried human reference, when present. Never a UUID fallback. */
-  id?: string;
-  title: string;
-  priority: string;
-  status: string;
-}
-
-export interface BacklogItem {
-  /** A title-carried human reference, when present. Never a UUID fallback. */
-  id?: string;
-  title: string;
-  priority: string;
-}
-
-export interface CompletedTask {
-  /** A title-carried human reference, when present. Never a UUID fallback. */
-  id?: string;
-  title: string;
-}
-
-/**
- * an item that reached Muneral status `archived`. It used to be a
- * `archive-<ID>.md` file under `documentation/archive/<subdir>/`, which is why
- * it carried `subdir` and the file's `mtime`. Muneral has no such file and no
- * such subdirectory: `archived` is a terminal status meaning the card left the
- * board unverified, and  is explicit that it is NOT a synonym for
- * `done`. So the section keeps its name and changes its source; `at` is the
- * instant of the last row update, as Muneral reports it (not a transition log).
- */
-export interface ArchivedItem {
-  /** A title-carried human reference, when present. Never a UUID fallback. */
-  id?: string;
-  title: string;
-  at: string;
+  /** `null` sends plain text. Absent means MarkdownV2. */
+  parseMode?: 'MarkdownV2' | null;
 }

@@ -10,18 +10,23 @@ import {
   MuneraTaskPageSchema,
   MuneraTaskQuerySchema,
   MuneraTaskSchema,
+  MuneraTransitionPageSchema,
+  MuneraTransitionQuerySchema,
   TaskListResultSchema,
   TaskPageResultSchema,
   TaskResultSchema,
+  TransitionPageResultSchema,
   UpdateTaskStatusRequestSchema,
   type CreateTaskRequest,
   type MuneraTaskQuery,
+  type MuneraTransitionQuery,
   type TaskListResult,
   DIGEST_GRANT_EXPIRED,
   DIGEST_GRANT_REQUIRED,
   type MuneraDigestRefusalEnvelope,
   type TaskPageResult,
   type TaskResult,
+  type TransitionPageResult,
   type UpdateTaskStatusRequest,
 } from './munera.schemas.js';
 
@@ -84,6 +89,7 @@ export interface IMuneraClient {
   getTask(taskId: string): Promise<TaskResult>;
   listTasksByProject(projectId: string): Promise<TaskListResult>;
   queryWorkspaceDigest(query: MuneraTaskQuery): Promise<TaskPageResult>;
+  queryDigestTransitions(query: MuneraTransitionQuery): Promise<TransitionPageResult>;
   isCircuitOpen(): boolean;
   /**
    * what Muneral last said about the credential itself. Optional so a
@@ -324,6 +330,45 @@ export class MuneraClient implements IMuneraClient {
       return this.mapPageResponse(result);
     } catch (err) {
       return TaskPageResultSchema.parse(this.buildUnavailable(err, 'workspace_digest'));
+    }
+  }
+
+  /**
+   * `GET /api/v1/tasks/digest/transitions`: the status changes of the key's own
+   * workspace inside a window, newest first, under the same grant as the digest.
+   * `updatedAt` cannot say when a card was finished; this can. A refusal is
+   * `unavailable`, never an empty page.
+   */
+  async queryDigestTransitions(query: MuneraTransitionQuery): Promise<TransitionPageResult> {
+    const parsed = MuneraTransitionQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new MuneraClientError(
+        `Invalid queryDigestTransitions request: ${parsed.error.message}`,
+        { cause: parsed.error },
+      );
+    }
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (value !== undefined) search.set(key, String(value));
+    }
+    try {
+      const result = await this.breaker.fire({
+        url: `${this.baseUrl}${WORKSPACE_DIGEST_PATH}/transitions?${search.toString()}`,
+        method: 'GET',
+        body: null,
+        retryable: true,
+      });
+      if (result.status < 200 || result.status >= 300) throw this.classifyHttpError(result);
+      const page = MuneraTransitionPageSchema.safeParse(result.body);
+      if (!page.success) {
+        throw new MuneraClientError(`Invalid Munera transition page: ${page.error.message}`, {
+          cause: page.error,
+          httpStatus: result.status,
+        });
+      }
+      return { kind: 'ok', page: page.data };
+    } catch (err) {
+      return TransitionPageResultSchema.parse(this.buildUnavailable(err, 'digest_transitions'));
     }
   }
 

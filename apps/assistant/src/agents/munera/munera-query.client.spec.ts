@@ -102,6 +102,68 @@ describe('MuneraClient.queryWorkspaceDigest (DEMO-1003, DEMO-1004)', () => {
   });
 });
 
+describe('MuneraClient.queryDigestTransitions', () => {
+  const window = {
+    sinceInclusive: '2026-09-23T21:00:00.000Z',
+    beforeExclusive: '2026-09-24T18:00:00.000Z',
+  };
+  const change = {
+    id: '00000000-0000-4000-8000-000000000101',
+    taskId: '00000000-0000-4000-8000-000000000011',
+    projectId: '00000000-0000-4000-8000-000000000002',
+    from: 'review',
+    to: 'done',
+    transitionedAt: '2026-09-24T09:00:00.000Z',
+  };
+  const answering = (response: Response) => {
+    const fetchImpl = vi.fn().mockResolvedValue(response);
+    const client = new MuneraClient({
+      baseUrl: 'https://tasks.example.invalid/api/v1',
+      apiToken: 'synthetic',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    return { client, fetchImpl };
+  };
+
+  it('asks the transitions route for the window and drops the title', async () => {
+    const { client, fetchImpl } = answering(
+      jsonResponse(200, {
+        items: [{ ...change, title: 'someone@example.invalid', status: 'done' }],
+        total: 1,
+        limit: 200,
+        offset: 0,
+      }),
+    );
+    const result = await client.queryDigestTransitions({ ...window, limit: 200, offset: 0 });
+    expect(fetchImpl.mock.calls[0]![0]).toBe(
+      'https://tasks.example.invalid/api/v1/tasks/digest/transitions?sinceInclusive=2026-09-23T21%3A00%3A00.000Z&beforeExclusive=2026-09-24T18%3A00%3A00.000Z&limit=200&offset=0',
+    );
+    expect(result).toEqual({ kind: 'ok', page: { items: [change], total: 1 } });
+  });
+
+  it('keeps a refusal apart from an empty page', async () => {
+    const { client } = answering(jsonResponse(403, DIGEST_GRANT_REQUIRED_ENVELOPE));
+    expect(await client.queryDigestTransitions(window)).toMatchObject({
+      kind: 'unavailable',
+      statusCode: 403,
+      errorCode: DIGEST_GRANT_REQUIRED,
+    });
+  });
+
+  it('refuses an answer without a total', async () => {
+    const { client } = answering(jsonResponse(200, { items: [] }));
+    expect((await client.queryDigestTransitions(window)).kind).toBe('unavailable');
+  });
+
+  it('refuses a request without a window', async () => {
+    const { client, fetchImpl } = answering(jsonResponse(200, {}));
+    await expect(
+      client.queryDigestTransitions({ ...window, beforeExclusive: 'tomorrow' }),
+    ).rejects.toThrow(/Invalid queryDigestTransitions/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
 describe('normaliseMuneraBaseUrl', () => {
   it('accepts both the canonical API URL and a bare origin', () => {
     expect(normaliseMuneraBaseUrl('https://api.muneral.com/api/v1')).toBe(
@@ -122,6 +184,7 @@ describe('UnconfiguredMuneraClient', () => {
       kind: 'unavailable',
       reason: 'munera_credential_not_configured',
     });
+    await expect(client.queryDigestTransitions()).resolves.toMatchObject({ kind: 'unavailable' });
   });
 
   // the two grant refusals. Both bodies are objects with a `code` and

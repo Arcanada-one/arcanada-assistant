@@ -96,9 +96,10 @@ export class ProactiveDispatcherService {
   }
 
   private async attemptSend(input: DispatchInput): Promise<{ messageId: number }> {
-    const first = await this.sender.send(input.chatId, input.text, 'MarkdownV2');
+    const parseMode = input.parseMode === undefined ? 'MarkdownV2' : input.parseMode;
+    const first = await this.sender.send(input.chatId, input.text, parseMode);
     if (first.ok) return { messageId: first.messageId };
-    if (first.errorCode === 400 && this.shouldFallbackToPlain(first.description)) {
+    if (parseMode && first.errorCode === 400 && this.shouldFallbackToPlain(first.description)) {
       this.logger.warn(
         `markdown parse failed, retrying plain-text kind=${input.kind}: ${first.description}`,
       );

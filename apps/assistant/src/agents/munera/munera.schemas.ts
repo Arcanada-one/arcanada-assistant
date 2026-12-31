@@ -208,22 +208,24 @@ export const MuneraTaskPageSchema = z
   .passthrough();
 export type MuneraTaskPage = z.infer<typeof MuneraTaskPageSchema>;
 
+const TaskPageUnavailableSchema = z.object({
+  kind: z.literal('unavailable'),
+  reason: z.string().min(1),
+  statusCode: z.number().int().optional(),
+  errorCode: z.string().optional(),
+  /** from a `GRANT_EXPIRED` refusal, so the operator-facing message
+   * can name the instant the grant lapsed and the decision that set it. */
+  grantUntil: z.string().min(1).optional(),
+  grantDecision: z.string().min(1).optional(),
+  detail: z.string().optional(),
+});
+
 export const TaskPageResultSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('ok'),
     page: MuneraTaskPageSchema,
   }),
-  z.object({
-    kind: z.literal('unavailable'),
-    reason: z.string().min(1),
-    statusCode: z.number().int().optional(),
-    errorCode: z.string().optional(),
-    /** from a `GRANT_EXPIRED` refusal, so the operator-facing message
-     * can name the instant the grant lapsed and the decision that set it. */
-    grantUntil: z.string().min(1).optional(),
-    grantDecision: z.string().min(1).optional(),
-    detail: z.string().optional(),
-  }),
+  TaskPageUnavailableSchema,
 ]);
 export type TaskPageResult = z.infer<typeof TaskPageResultSchema>;
 
@@ -241,3 +243,42 @@ export const MuneraTaskQuerySchema = z
   })
   .strict();
 export type MuneraTaskQuery = z.infer<typeof MuneraTaskQuerySchema>;
+
+/**
+ * One status change from `GET /api/v1/tasks/digest/transitions`. The route also
+ * answers the card's title; it is deliberately absent here, so the parse drops
+ * it and no caller can print it.
+ */
+export const MuneraTransitionSchema = z.object({
+  id: z.string().min(1),
+  taskId: z.string().min(1),
+  projectId: z.string().min(1),
+  from: z.string().min(1),
+  to: z.string().min(1),
+  transitionedAt: z.iso.datetime(),
+});
+export type MuneraTransition = z.infer<typeof MuneraTransitionSchema>;
+
+export const MuneraTransitionPageSchema = z.object({
+  items: z.array(MuneraTransitionSchema),
+  /** Changes inside the window, before paging. */
+  total: z.number().int().nonnegative(),
+});
+
+export const TransitionPageResultSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('ok'), page: MuneraTransitionPageSchema }),
+  TaskPageUnavailableSchema,
+]);
+export type TransitionPageResult = z.infer<typeof TransitionPageResultSchema>;
+
+/** A half-open window over the instant of the change, both ends required. */
+export const MuneraTransitionQuerySchema = z
+  .object({
+    sinceInclusive: z.iso.datetime(),
+    beforeExclusive: z.iso.datetime(),
+    projectId: z.string().uuid().optional(),
+    limit: z.number().int().min(1).max(200).optional(),
+    offset: z.number().int().min(0).optional(),
+  })
+  .strict();
+export type MuneraTransitionQuery = z.infer<typeof MuneraTransitionQuerySchema>;

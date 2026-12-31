@@ -96,7 +96,6 @@ function parseRedisUrl(url: string): {
         const ns = config.getOrThrow<MuneraConfig>(MUNERA_CONFIG);
         return new MuneralWorkItemsReader(client, {
           ...(ns.projectId ? { projectId: ns.projectId } : {}),
-          timeZone: config.get<string>('BRIEFING_TIMEZONE') ?? 'Europe/Istanbul',
         });
       },
     },

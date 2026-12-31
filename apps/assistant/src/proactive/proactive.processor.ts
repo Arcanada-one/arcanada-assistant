@@ -45,7 +45,13 @@ export class ProactiveProcessor {
         : await this.digest.compose({ runDate, config });
     const chatId =
       input.kind === 'briefing' ? config.channels.briefing.chat_id : config.channels.digest.chat_id;
-    return this.dispatcher.dispatch({ kind: input.kind, text: composed.text, chatId, runDate });
+    return this.dispatcher.dispatch({
+      kind: input.kind,
+      text: composed.text,
+      chatId,
+      runDate,
+      ...(composed.parseMode !== undefined ? { parseMode: composed.parseMode } : {}),
+    });
   }
 
   private todayIstanbul(): string {

@@ -1,5 +1,10 @@
 import type { IMuneraClient } from './munera.client.js';
-import type { TaskListResult, TaskPageResult, TaskResult } from './munera.schemas.js';
+import type {
+  TaskListResult,
+  TaskPageResult,
+  TaskResult,
+  TransitionPageResult,
+} from './munera.schemas.js';
 
 /**
  * the client used when no Muneral credential is configured.
@@ -43,6 +48,10 @@ export class UnconfiguredMuneraClient implements IMuneraClient {
   }
 
   queryWorkspaceDigest(): Promise<TaskPageResult> {
+    return Promise.resolve(unavailable);
+  }
+
+  queryDigestTransitions(): Promise<TransitionPageResult> {
     return Promise.resolve(unavailable);
   }
 }

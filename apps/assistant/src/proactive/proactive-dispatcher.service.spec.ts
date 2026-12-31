@@ -92,6 +92,25 @@ describe('ProactiveDispatcherService', () => {
     expect(secondArgs![2]).toBeNull();
   });
 
+  it('keeps MarkdownV2 for a message that names no mode', async () => {
+    const sender = buildSender([{ ok: true, messageId: 1 }]);
+    const svc = ProactiveDispatcherService.withDeps({ redis, sender, opsBot: ops, metrics });
+    await svc.dispatch(baseInput);
+    expect(sender.send).toHaveBeenCalledWith(100, '*Брифинг*', 'MarkdownV2');
+  });
+
+  it('sends a plain message as it is, without a mode and without a second try', async () => {
+    const sender = buildSender([
+      { ok: false, errorCode: 400, description: "Bad Request: can't parse entities" },
+    ]);
+    const svc = ProactiveDispatcherService.withDeps({ redis, sender, opsBot: ops, metrics });
+    await expect(
+      svc.dispatch({ ...baseInput, text: 'a_b *c*', parseMode: null }),
+    ).rejects.toThrow();
+    expect(sender.send).toHaveBeenCalledTimes(1);
+    expect(sender.send).toHaveBeenCalledWith(100, 'a_b *c*', null);
+  });
+
   it('throws TelegramRateLimitError on 429 (retryable)', async () => {
     const sender = buildSender([
       { ok: false, errorCode: 429, description: 'Too Many Requests', retryAfter: 12 },
